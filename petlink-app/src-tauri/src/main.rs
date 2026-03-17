@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod commands;
+
 use tauri::{
     menu::{MenuBuilder, MenuItemBuilder},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -10,6 +12,12 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_notification::init())
+        .invoke_handler(tauri::generate_handler![
+            commands::get_user_id,
+            commands::get_pair_id,
+            commands::set_pair_id,
+            commands::clear_pair_id,
+        ])
         .setup(|app| {
             // macOS：隐藏 Dock 图标，纯托盘应用
             #[cfg(target_os = "macos")]
@@ -26,7 +34,7 @@ fn main() {
                 .icon(tauri::include_image!("icons/tray-idle.png"))
                 .icon_as_template(true)
                 .menu(&menu)
-                .menu_on_left_click(false)
+                .show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray, event| {
                     // 左键单击：切换窗口显示/隐藏
                     if let TrayIconEvent::Click {
