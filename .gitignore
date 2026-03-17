@@ -1,0 +1,25 @@
+# ===== Java / Spring Boot =====
+petlink-backend/target/
+petlink-backend/.mvn/
+*.class
+*.jar
+*.war
+
+# 含数据库密码，不提交
+petlink-backend/src/main/resources/application.yml
+
+# ===== Rust / Tauri =====
+petlink-app/src-tauri/target/
+petlink-app/src-tauri/gen/
+
+# ===== 系统文件 =====
+.DS_Store
+Thumbs.db
+
+# ===== IDE =====
+.idea/
+.vscode/
+*.iml
+
+# ===== Claude =====
+.claude/
