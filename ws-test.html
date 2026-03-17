@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>PetLink WebSocket 测试</title>
+<style>
+  body { font-family: monospace; padding: 20px; max-width: 600px; }
+  #log { border: 1px solid #ccc; padding: 10px; height: 200px; overflow-y: auto; background: #f9f9f9; }
+  .recv { color: green; } .sent { color: blue; } .sys { color: gray; }
+  input, select, button { margin: 4px; padding: 6px; }
+</style>
+</head>
+<body>
+<h3>PetLink WebSocket 测试</h3>
+
+<div>
+  <b>身份：</b>
+  <select id="role">
+    <option value="A">用户 A（userAId）</option>
+    <option value="B">用户 B（userBId）</option>
+  </select>
+  <input id="pairId" value="8E2JNEC4" placeholder="pairId" style="width:100px">
+  <button onclick="connect()">连接 WebSocket</button>
+  <button onclick="disconnect()">断开</button>
+  <span id="status" style="color:gray">未连接</span>
+</div>
+
+<hr>
+
+<div>
+  <b>发送情绪：</b>
+  <select id="emotion">
+    <option>happy</option><option>sleepy</option><option>working</option>
+    <option>missing</option><option>sad</option><option>eating</option>
+  </select>
+  <input id="note" placeholder="备注（可选）" style="width:120px">
+  <button onclick="sendEmotion()">发送</button>
+</div>
+
+<div style="margin-top:8px">
+  <b>戳一下：</b>
+  <button onclick="poke()">Poke 对方</button>
+</div>
+
+<hr>
+<b>消息日志：</b>
+<div id="log"></div>
+
+<script>
+const USERS = {
+  A: "550e8400-e29b-41d4-a716-446655440000",
+  B: "660e8400-e29b-41d4-a716-446655440001"
+};
+
+let ws = null;
+
+function myUserId() { return USERS[document.getElementById("role").value]; }
+function pairId()   { return document.getElementById("pairId").value.trim(); }
+
+function log(msg, cls) {
+  const div = document.getElementById("log");
+  const line = document.createElement("div");
+  line.className = cls;
+  line.textContent = new Date().toLocaleTimeString() + "  " + msg;
+  div.appendChild(line);
+  div.scrollTop = div.scrollHeight;
+}
+
+function connect() {
+  if (ws) ws.close();
+  const url = `ws://localhost:8080/ws?userId=${myUserId()}&pairId=${pairId()}`;
+  ws = new WebSocket(url);
+  ws.onopen    = () => { document.getElementById("status").textContent = "已连接"; document.getElementById("status").style.color = "green"; log("WebSocket 已连接", "sys"); };
+  ws.onclose   = () => { document.getElementById("status").textContent = "已断开"; document.getElementById("status").style.color = "gray";  log("WebSocket 已断开", "sys"); };
+  ws.onerror   = (e) => log("错误: " + e, "sys");
+  ws.onmessage = (e) => log("← 收到: " + e.data, "recv");
+}
+
+function disconnect() { if (ws) ws.close(); }
+
+async function sendEmotion() {
+  const body = { userId: myUserId(), pairId: pairId(), emotion: document.getElementById("emotion").value, note: document.getElementById("note").value };
+  const res = await fetch("http://localhost:8080/api/emotion", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body) });
+  const data = await res.json();
+  log("→ POST /api/emotion  " + JSON.stringify(data), "sent");
+}
+
+async function poke() {
+  const body = { userId: myUserId(), pairId: pairId() };
+  const res = await fetch("http://localhost:8080/api/poke", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body) });
+  const data = await res.json();
+  log("→ POST /api/poke  " + JSON.stringify(data), "sent");
+}
+</script>
+</body>
+</html>
