@@ -6,6 +6,7 @@ import com.petlink.entity.EmotionRecord;
 import com.petlink.entity.Pair;
 import com.petlink.repository.EmotionRepository;
 import com.petlink.repository.PairRepository;
+import com.petlink.websocket.PetLinkWebSocketHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,7 @@ public class EmotionService {
     private final PairRepository pairRepository;
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
+    private final PetLinkWebSocketHandler wsHandler;
 
     @Transactional
     public Map<String, Object> post(String userId, String pairId, String emotion, String note) {
@@ -47,16 +49,24 @@ public class EmotionService {
         record.setNote(note);
         emotionRepository.save(record);
 
+        String updatedAt = record.getCreatedAt().format(FORMATTER);
+
+        // 写入 Redis
         try {
             Map<String, Object> redisValue = new LinkedHashMap<String, Object>();
             redisValue.put("emotion", emotion);
             redisValue.put("note", note);
-            redisValue.put("updatedAt", record.getCreatedAt().format(FORMATTER));
+            redisValue.put("updatedAt", updatedAt);
             String json = objectMapper.writeValueAsString(redisValue);
             String key = REDIS_KEY_PREFIX + pairId + ":" + userId;
             redisTemplate.opsForValue().set(key, json, TTL_HOURS, TimeUnit.HOURS);
         } catch (Exception ignored) {
-            // Redis 写入失败不影响主流程
+        }
+
+        // WebSocket 推送给对方
+        String partnerUserId = wsHandler.resolvePartner(pairId, userId);
+        if (partnerUserId != null) {
+            wsHandler.push(partnerUserId, wsHandler.buildJson("EMOTION_UPDATE", emotion, note));
         }
 
         Map<String, Object> result = new LinkedHashMap<String, Object>();
@@ -66,7 +76,6 @@ public class EmotionService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> getLatest(String pairId, String userId) {
-        // 找到对方的 userId
         Optional<Pair> pairOpt = pairRepository.findById(pairId);
         if (!pairOpt.isPresent()) {
             return nullEmotionResponse();
@@ -87,7 +96,6 @@ public class EmotionService {
                 return objectMapper.readValue(json, new TypeReference<Map<String, Object>>() {});
             }
         } catch (Exception ignored) {
-            // 降级到 MySQL
         }
 
         // 兜底查 MySQL
