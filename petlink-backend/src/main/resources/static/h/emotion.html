@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>PetLink · 发送心情</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100dvh;
+      background: linear-gradient(145deg, #fff5ee 0%, #ffe8d6 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+      padding: 28px 16px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    header .logo { font-size: 36px; }
+    header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      color: #a85030;
+      margin-top: 6px;
+    }
+    header p {
+      font-size: 12px;
+      color: #c08060;
+      margin-top: 4px;
+    }
+
+    /* ── 情绪网格 ── */
+    .emotions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      width: 100%;
+      max-width: 360px;
+    }
+
+    .emotion-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 18px 8px;
+      background: rgba(255, 252, 249, 0.88);
+      border: 2px solid transparent;
+      border-radius: 18px;
+      box-shadow: 0 4px 16px rgba(200, 100, 60, 0.08);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.12s;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .emotion-btn:active { transform: scale(0.94); }
+    .emotion-btn.selected {
+      border-color: #d06030;
+      background: rgba(255, 235, 215, 0.95);
+    }
+
+    .emotion-btn .emoji { font-size: 32px; line-height: 1; }
+    .emotion-btn .label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #a86040;
+    }
+
+    /* ── 备注输入 ── */
+    .note-wrap {
+      margin-top: 20px;
+      width: 100%;
+      max-width: 360px;
+    }
+    .note-wrap label {
+      display: block;
+      font-size: 12px;
+      color: #b07050;
+      margin-bottom: 6px;
+    }
+    textarea {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 14px;
+      color: #7a4030;
+      background: rgba(255, 252, 249, 0.88);
+      border: 1.5px solid rgba(200, 120, 70, 0.25);
+      border-radius: 14px;
+      resize: none;
+      outline: none;
+      font-family: inherit;
+      transition: border-color 0.15s;
+      line-height: 1.5;
+    }
+    textarea:focus { border-color: rgba(200, 90, 40, 0.5); }
+    textarea::placeholder { color: rgba(180, 120, 80, 0.4); }
+
+    /* ── 发送按钮 ── */
+    .send-btn {
+      margin-top: 20px;
+      width: 100%;
+      max-width: 360px;
+      padding: 16px;
+      font-size: 16px;
+      font-weight: 600;
+      color: #fff;
+      background: linear-gradient(135deg, #e07040 0%, #c05028 100%);
+      border: none;
+      border-radius: 16px;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.12s;
+      letter-spacing: 0.5px;
+    }
+    .send-btn:active:not(:disabled) { transform: scale(0.97); }
+    .send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* ── 点状 loading ── */
+    .dots {
+      display: inline-flex;
+      gap: 4px;
+      vertical-align: middle;
+    }
+    .dots span {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: #fff;
+      animation: dot-blink 1.1s ease-in-out infinite;
+    }
+    .dots span:nth-child(2) { animation-delay: 0.18s; }
+    .dots span:nth-child(3) { animation-delay: 0.36s; }
+    @keyframes dot-blink {
+      0%, 80%, 100% { opacity: 0.3; transform: scale(0.8); }
+      40%           { opacity: 1;   transform: scale(1); }
+    }
+
+    /* ── 结果提示 ── */
+    .toast {
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 10px 20px;
+      border-radius: 24px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #fff;
+      opacity: 0;
+      transition: opacity 0.3s;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 99;
+    }
+    .toast.ok  { background: rgba(60, 160, 80, 0.9); }
+    .toast.err { background: rgba(200, 60, 50, 0.9); }
+    .toast.show { opacity: 1; }
+
+    /* ── 参数缺失错误页 ── */
+    #error-page {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+      padding-top: 60px;
+      color: #c08060;
+    }
+    #error-page .icon { font-size: 48px; }
+    #error-page p { font-size: 14px; line-height: 1.7; }
+  </style>
+</head>
+<body>
+
+  <!-- 参数缺失时显示 -->
+  <div id="error-page">
+    <div class="icon">🐾</div>
+    <p>链接无效，缺少用户信息。<br>请让你的另一半重新发给你链接。</p>
+  </div>
+
+  <!-- 主内容 -->
+  <div id="main">
+    <header>
+      <div class="logo">🐱</div>
+      <h1>告诉 TA 你现在的状态</h1>
+      <p>选一个心情，宠物会把它带给 TA</p>
+    </header>
+
+    <div class="emotions" id="emotions-grid">
+      <!-- JS 渲染 -->
+    </div>
+
+    <div class="note-wrap">
+      <label for="note-input">附加一句话（可选，最多 20 字）</label>
+      <textarea
+        id="note-input"
+        rows="2"
+        maxlength="20"
+        placeholder="比如：在想你～"
+      ></textarea>
+    </div>
+
+    <button class="send-btn" id="send-btn" onclick="sendEmotion()">发送心情</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const EMOTIONS = [
+      { key: 'happy',   emoji: '😊', label: '开心' },
+      { key: 'missing', emoji: '💭', label: '想你了' },
+      { key: 'working', emoji: '💼', label: '工作中' },
+      { key: 'eating',  emoji: '🍜', label: '吃饭中' },
+      { key: 'sleepy',  emoji: '😴', label: '困了' },
+      { key: 'sad',     emoji: '😢', label: '难过' },
+    ];
+
+    // ── 读取 localStorage ──────────────────────────────────────
+    const uid = localStorage.getItem('pl_user_id');
+    const pid = localStorage.getItem('pl_pair_id');
+
+    if (!uid || !pid) {
+      location.replace('/h/pair.html');
+    }
+
+    // ── 渲染情绪按钮 ───────────────────────────────────────────
+    let selected = null;
+    const grid = document.getElementById('emotions-grid');
+
+    EMOTIONS.forEach(({ key, emoji, label }) => {
+      const btn = document.createElement('button');
+      btn.className = 'emotion-btn';
+      btn.dataset.key = key;
+      btn.innerHTML = `<span class="emoji">${emoji}</span><span class="label">${label}</span>`;
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.emotion-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        selected = key;
+      });
+      grid.appendChild(btn);
+    });
+
+    // ── Toast ──────────────────────────────────────────────────
+    let toastTimer = null;
+    function showToast(msg, type = 'ok', duration = 2000) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `toast ${type} show`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), duration);
+    }
+
+    // ── 发送 ───────────────────────────────────────────────────
+    const sendBtn = document.getElementById('send-btn');
+
+    async function sendEmotion() {
+      if (!selected) {
+        showToast('请先选择一个心情 🐾', 'err');
+        return;
+      }
+
+      const note = document.getElementById('note-input').value.trim() || null;
+
+      sendBtn.disabled = true;
+      sendBtn.innerHTML = '发送中 <span class="dots"><span></span><span></span><span></span></span>';
+
+      try {
+        const res = await fetch('/api/emotion', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: uid, pairId: pid, emotion: selected, note }),
+        });
+
+        const data = await res.json();
+
+        if (data.success) {
+          showToast('已发送给 TA ❤️', 'ok');
+          // 重置选中状态
+          document.querySelectorAll('.emotion-btn').forEach(b => b.classList.remove('selected'));
+          selected = null;
+          document.getElementById('note-input').value = '';
+        } else {
+          showToast('发送失败：' + (data.error ?? '未知错误'), 'err');
+        }
+      } catch (_) {
+        showToast('网络错误，请重试', 'err');
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = '发送心情';
+      }
+    }
+  </script>
+</body>
+</html>

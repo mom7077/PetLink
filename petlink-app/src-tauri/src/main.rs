@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod tray;
+mod websocket;
 
 use tauri::{
     menu::{MenuBuilder, MenuItemBuilder},
@@ -17,6 +19,9 @@ fn main() {
             commands::get_pair_id,
             commands::set_pair_id,
             commands::clear_pair_id,
+            websocket::connect_ws,
+            websocket::disconnect_ws,
+            tray::set_tray_icon,
         ])
         .setup(|app| {
             // macOS：隐藏 Dock 图标，纯托盘应用
@@ -30,7 +35,7 @@ fn main() {
             let menu = MenuBuilder::new(app).items(&[&quit]).build()?;
 
             // 构建托盘图标
-            TrayIconBuilder::new()
+            TrayIconBuilder::with_id("main")
                 .icon(tauri::include_image!("icons/tray-idle.png"))
                 .icon_as_template(true)
                 .menu(&menu)

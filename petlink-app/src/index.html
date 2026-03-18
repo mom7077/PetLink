@@ -6,25 +6,1281 @@
   <title>PetLink</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
+
     html, body {
       width: 280px;
       height: 320px;
       background: transparent;
       overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
     }
-    .container {
+
+    .card {
       width: 100%;
       height: 100%;
+      background: rgba(255, 250, 245, 0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 18px;
+      border: 1px solid rgba(255, 200, 170, 0.35);
+      box-shadow: 0 8px 32px rgba(200, 120, 80, 0.12);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      padding: 24px 20px;
+    }
+
+    /* ── shake animation ── */
+    @keyframes shake {
+      0%   { transform: translateX(0); }
+      15%  { transform: translateX(-6px); }
+      30%  { transform: translateX(6px); }
+      45%  { transform: translateX(-5px); }
+      60%  { transform: translateX(5px); }
+      75%  { transform: translateX(-3px); }
+      90%  { transform: translateX(3px); }
+      100% { transform: translateX(0); }
+    }
+    .card.shaking { animation: shake 0.45s ease; }
+
+    /* ── 状态一：配对中 ── */
+    #pairing-view {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+    }
+
+    .paw-icon {
+      font-size: 36px;
+      line-height: 1;
+      animation: bounce 2s ease-in-out infinite;
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50%       { transform: translateY(-5px); }
+    }
+
+    .pairing-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #b06040;
+      letter-spacing: 0.3px;
+    }
+
+    .code-box {
+      background: rgba(255, 235, 215, 0.7);
+      border: 1.5px dashed rgba(200, 120, 70, 0.4);
+      border-radius: 12px;
+      padding: 14px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.15s;
+      width: 100%;
+    }
+    .code-box:hover { background: rgba(255, 225, 200, 0.85); }
+    .code-box:active { background: rgba(255, 210, 180, 0.95); }
+
+    .pair-code {
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: 6px;
+      color: #c05830;
+      font-variant-numeric: tabular-nums;
+      font-family: "SF Mono", "Menlo", monospace;
+    }
+
+    .code-hint {
+      font-size: 10px;
+      color: #c08060;
+      margin-top: 5px;
+    }
+
+    .waiting-hint {
+      font-size: 12px;
+      color: #b07050;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot-loader {
+      display: flex;
+      gap: 4px;
+    }
+    .dot-loader span {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #d08060;
+      animation: dot-blink 1.2s ease-in-out infinite;
+    }
+    .dot-loader span:nth-child(2) { animation-delay: 0.2s; }
+    .dot-loader span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes dot-blink {
+      0%, 80%, 100% { opacity: 0.25; transform: scale(0.85); }
+      40%           { opacity: 1;    transform: scale(1); }
+    }
+
+    /* ── 状态二：已配对主视图 ── */
+    #paired-view {
+      display: none;
+      flex-direction: column;
+      align-items: stretch;
+      position: absolute;
+      inset: 0;
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    /* ── 1. 宠物动画区 ── */
+    .pet-area {
+      flex-shrink: 0;
+      height: 180px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: 16px;
-      color: #333;
+      position: relative;
     }
+
+    #pet-canvas {
+      width: 160px;
+      height: 160px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* ── 2. 状态文字区 ── */
+    .status-area {
+      flex-shrink: 0;
+      height: 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      border-top: 1px solid rgba(200, 150, 120, 0.12);
+    }
+
+    .emotion-label {
+      font-size: 16px;
+      font-weight: 600;
+      color: #8A4020;
+      line-height: 1.2;
+    }
+
+    .emotion-note {
+      font-size: 11px;
+      color: #B07050;
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+
+    .emotion-time {
+      font-size: 10px;
+      color: #C09070;
+      line-height: 1;
+    }
+
+    /* ── 3. 我的情绪区 ── */
+    .my-emotion-area {
+      flex-shrink: 0;
+      height: 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-top: 1px solid rgba(200, 150, 120, 0.12);
+      padding: 0 16px;
+    }
+
+    .my-emotion-label {
+      font-size: 10px;
+      color: #C09070;
+      align-self: flex-start;
+    }
+
+    .emotion-btns {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    .emo-btn {
+      flex: 1;
+      height: 32px;
+      border: 1.5px solid rgba(200, 150, 120, 0.25);
+      border-radius: 8px;
+      background: rgba(255, 240, 230, 0.5);
+      cursor: pointer;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.12s, border-color 0.12s, transform 0.1s;
+      line-height: 1;
+      padding: 0;
+    }
+    .emo-btn:hover {
+      background: rgba(255, 225, 205, 0.8);
+      border-color: rgba(200, 120, 70, 0.45);
+    }
+    .emo-btn:active { transform: scale(0.92); }
+    .emo-btn.active {
+      background: rgba(255, 185, 120, 0.55);
+      border-color: rgba(200, 100, 40, 0.7);
+      box-shadow: 0 0 0 2px rgba(210, 110, 50, 0.2);
+    }
+
+    /* ── 4. 底部操作区 ── */
+    .bottom-area {
+      flex-shrink: 0;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      border-top: 1px solid rgba(200, 150, 120, 0.12);
+    }
+
+    .poke-btn {
+      font-size: 11px;
+      color: #B06040;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      font-family: inherit;
+      transition: color 0.12s;
+    }
+    .poke-btn:hover { color: #D04000; }
+    .poke-btn:active { transform: scale(0.95); }
+    .poke-btn:disabled { color: #C0A090; cursor: default; }
+
+    .unpair-small {
+      font-size: 10px;
+      color: #C0A08080;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      font-family: inherit;
+      transition: color 0.12s;
+    }
+    .unpair-small:hover { color: #C05030; }
+
+    /* ── 备注输入浮层 ── */
+    #note-overlay {
+      display: none;
+      position: absolute;
+      bottom: 80px;
+      left: 12px;
+      right: 12px;
+      background: rgba(255, 248, 242, 0.97);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(200, 140, 100, 0.3);
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(180, 100, 60, 0.15);
+      padding: 12px 14px;
+      z-index: 10;
+      flex-direction: column;
+      gap: 10px;
+    }
+    #note-overlay.show { display: flex; }
+
+    .note-header {
+      font-size: 12px;
+      color: #8A4020;
+      font-weight: 600;
+    }
+
+    .note-input {
+      width: 100%;
+      height: 52px;
+      border: 1px solid rgba(200, 140, 100, 0.3);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-family: inherit;
+      color: #5A2810;
+      background: rgba(255, 245, 238, 0.8);
+      resize: none;
+      outline: none;
+      line-height: 1.5;
+    }
+    .note-input:focus { border-color: rgba(200, 100, 50, 0.5); }
+
+    .note-char-count {
+      font-size: 10px;
+      color: #C09070;
+      text-align: right;
+      margin-top: -6px;
+    }
+
+    .note-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .note-btn {
+      height: 28px;
+      padding: 0 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      transition: background 0.12s;
+    }
+    .note-btn-skip {
+      background: rgba(200, 150, 120, 0.15);
+      color: #A07050;
+    }
+    .note-btn-skip:hover { background: rgba(200, 150, 120, 0.28); }
+
+    .note-btn-send {
+      background: rgba(210, 110, 50, 0.85);
+      color: #fff;
+      font-weight: 600;
+    }
+    .note-btn-send:hover { background: rgba(200, 90, 30, 0.95); }
+    .note-btn-send:disabled { background: rgba(200, 150, 120, 0.4); cursor: default; }
+
+    /* ── 通用 loading ── */
+    #loading-view {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      color: #c09070;
+      font-size: 13px;
+    }
+
+    .spinner {
+      width: 28px;
+      height: 28px;
+      border: 2.5px solid rgba(200, 120, 70, 0.2);
+      border-top-color: #d08050;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── 关闭按钮 ── */
+    .close-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 50;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(180, 100, 60, 0.1);
+      border: none;
+      cursor: pointer;
+      font-size: 15px;
+      color: #C09070;
+      line-height: 22px;
+      text-align: center;
+      padding: 0;
+      transition: background 0.12s, color 0.12s;
+    }
+    .close-btn:hover { background: rgba(200, 70, 30, 0.18); color: #C03010; }
+
+    /* ── 设置按钮 ── */
+    .settings-btn {
+      position: absolute;
+      bottom: 3px;
+      right: 12px;
+      z-index: 50;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      color: rgba(160, 100, 60, 0.45);
+      padding: 2px;
+      line-height: 1;
+      transition: color 0.12s;
+    }
+    .settings-btn:hover { color: #A07040; }
+
+    /* ── 设置面板 ── */
+    #settings-panel {
+      display: none;
+      position: absolute;
+      inset: 0;
+      border-radius: 18px;
+      background: rgba(255, 250, 245, 0.97);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      z-index: 40;
+      flex-direction: column;
+      padding: 22px 20px 20px;
+      gap: 16px;
+    }
+    #settings-panel.show { display: flex; }
+
+    .settings-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .settings-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: #8A4020;
+    }
+    .settings-done {
+      font-size: 12px;
+      color: #C09070;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      font-family: inherit;
+    }
+    .settings-done:hover { color: #A06030; }
+
+    .settings-field { display: flex; flex-direction: column; gap: 6px; }
+    .settings-label { font-size: 11px; color: #A07050; font-weight: 500; }
+    .settings-url-input {
+      width: 100%;
+      height: 36px;
+      border: 1px solid rgba(200, 140, 100, 0.3);
+      border-radius: 8px;
+      padding: 0 10px;
+      font-size: 12px;
+      font-family: "SF Mono", "Menlo", monospace;
+      color: #5A2810;
+      background: rgba(255, 245, 238, 0.8);
+      outline: none;
+    }
+    .settings-url-input:focus { border-color: rgba(200, 100, 50, 0.5); }
+
+    .settings-save-btn {
+      height: 36px;
+      background: rgba(210, 110, 50, 0.85);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .settings-save-btn:hover { background: rgba(200, 90, 30, 0.95); }
+
+    .settings-spacer { flex: 1; }
+    .settings-divider { height: 1px; background: rgba(200, 150, 120, 0.15); }
+
+    .settings-unpair-btn {
+      height: 34px;
+      background: rgba(200, 70, 50, 0.07);
+      color: #C05030;
+      font-size: 12px;
+      font-family: inherit;
+      border: 1px solid rgba(200, 70, 50, 0.2);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .settings-unpair-btn:hover { background: rgba(200, 70, 50, 0.15); }
+
+    /* ── Toast ── */
+    .toast {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(80, 160, 80, 0.88);
+      color: #fff;
+      font-size: 12px;
+      padding: 5px 14px;
+      border-radius: 20px;
+      opacity: 0;
+      transition: opacity 0.3s;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
   </style>
 </head>
 <body>
-  <div class="container">PetLink Loading...</div>
+  <div class="card" id="card">
+
+    <!-- 初始 Loading -->
+    <div id="loading-view">
+      <div class="spinner"></div>
+      <span>启动中…</span>
+    </div>
+
+    <!-- 状态一：未配对 -->
+    <div id="pairing-view">
+      <div class="paw-icon">🐾</div>
+      <div class="pairing-title">把配对码发给你的另一半</div>
+      <div class="code-box" id="code-box" onclick="copyCode()" title="点击复制">
+        <div class="pair-code" id="pair-code">------</div>
+        <div class="code-hint">点击复制</div>
+      </div>
+      <div class="waiting-hint">
+        <span>等待对方加入</span>
+        <div class="dot-loader">
+          <span></span><span></span><span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 状态二：已配对 -->
+    <div id="paired-view">
+
+      <!-- 1. 宠物动画区 -->
+      <div class="pet-area">
+        <canvas id="pet-canvas" width="64" height="64"></canvas>
+      </div>
+
+      <!-- 2. 状态文字区 -->
+      <div class="status-area">
+        <div class="emotion-label" id="emotion-label">还没有状态</div>
+        <div class="emotion-note" id="emotion-note"></div>
+        <div class="emotion-time" id="emotion-time"></div>
+      </div>
+
+      <!-- 3. 我的情绪区 -->
+      <div class="my-emotion-area">
+        <div class="my-emotion-label">我的心情</div>
+        <div class="emotion-btns" id="emotion-btns">
+          <button class="emo-btn" data-emotion="happy"   title="开心">😊</button>
+          <button class="emo-btn" data-emotion="sleepy"  title="困了">😴</button>
+          <button class="emo-btn" data-emotion="working" title="学习工作">📚</button>
+          <button class="emo-btn" data-emotion="missing" title="想你了">💭</button>
+          <button class="emo-btn" data-emotion="sad"     title="不开心">😔</button>
+          <button class="emo-btn" data-emotion="eating"  title="吃饭中">🍽️</button>
+        </div>
+      </div>
+
+      <!-- 4. 底部操作区 -->
+      <div class="bottom-area">
+        <button class="poke-btn" id="poke-btn" onclick="poke()">戳一戳 👆</button>
+      </div>
+
+      <!-- 备注输入浮层 -->
+      <div id="note-overlay">
+        <div class="note-header" id="note-header">发送心情备注（可跳过）</div>
+        <textarea class="note-input" id="note-input" placeholder="说点什么…" maxlength="30"></textarea>
+        <div class="note-char-count"><span id="note-count">0</span>/30</div>
+        <div class="note-actions">
+          <button class="note-btn note-btn-skip" id="note-skip">跳过</button>
+          <button class="note-btn note-btn-send" id="note-send">发送 ✓</button>
+        </div>
+      </div>
+
+    </div><!-- /#paired-view -->
+
+    <!-- 关闭按钮（全局） -->
+    <button class="close-btn" id="close-btn" title="关闭">×</button>
+
+    <!-- 设置按钮（全局） -->
+    <button class="settings-btn" id="settings-btn" title="设置">⚙️</button>
+
+    <!-- 设置面板 -->
+    <div id="settings-panel">
+      <div class="settings-header">
+        <span class="settings-title">设置</span>
+        <button class="settings-done" id="settings-done">完成</button>
+      </div>
+      <div class="settings-field">
+        <div class="settings-label">服务器地址</div>
+        <input class="settings-url-input" id="settings-server-url" type="url" spellcheck="false" autocomplete="off" />
+      </div>
+      <button class="settings-save-btn" id="settings-save">保存</button>
+      <div class="settings-spacer"></div>
+      <div class="settings-divider"></div>
+      <button class="settings-unpair-btn" id="settings-unpair">解除配对</button>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div><!-- /.card -->
+
+  <script type="module">
+    let BASE = localStorage.getItem('petlink_base_url') || 'http://localhost:8080';
+
+    const invoke = window.__TAURI__?.core?.invoke
+      ?? window.__TAURI_INTERNALS__?.invoke
+      ?? window.__TAURI__?.invoke;
+
+    const listen = window.__TAURI__?.event?.listen;
+
+    // ── 情绪元数据 ──────────────────────────────────────────────
+    const EMOTION_LABELS = {
+      happy:   '开心',
+      sleepy:  '困了',
+      working: '学习工作',
+      missing: '想你了',
+      sad:     '不开心',
+      eating:  '吃饭中',
+    };
+
+    const EMOTION_EMOJI = {
+      happy:   '😊',
+      sleepy:  '😴',
+      working: '📚',
+      missing: '💭',
+      sad:     '😔',
+      eating:  '🍽️',
+    };
+
+    // ── 状态 ────────────────────────────────────────────────────
+    let pollTimer = null;
+    let emotionRefreshTimer = null;
+    let currentUserId = null;
+    let currentPairId = null;
+    let currentCode = null;
+    let myCurrentEmotion = null;
+    let pendingEmotion = null;       // 等待备注确认的情绪
+    let partnerUpdatedAt = null;     // ISO 时间字符串
+
+    // ── Canvas 动画 ──────────────────────────────────────────────
+    const CANVAS_SIZE = 64;
+    const FPS = 8;
+    let animRaf = null;
+    let animLastTime = 0;
+    let animFrame = 0;
+    let animEmotion = 'happy';
+
+    function startAnim(emotion) {
+      animEmotion = emotion || 'happy';
+      animFrame = 0;
+      animLastTime = 0;
+      if (animRaf) cancelAnimationFrame(animRaf);
+      animRaf = requestAnimationFrame(animLoop);
+    }
+
+    function animLoop(ts) {
+      animRaf = requestAnimationFrame(animLoop);
+      if (ts - animLastTime < 1000 / FPS) return;
+      animLastTime = ts;
+      drawEmotion(animEmotion, animFrame);
+      animFrame++;
+    }
+
+    function drawEmotion(emotion, frame) {
+      const canvas = document.getElementById('pet-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+      (DRAWS[emotion] || DRAWS.happy)(ctx, frame);
+    }
+
+    // ── 像素宠物绘制函数 ─────────────────────────────────────────
+    const DRAWS = {
+
+      happy(ctx, f) {
+        // 上下弹跳
+        const dy = [0, -2, -4, -3, -1, 0, 0, 0][f % 8];
+        const cx = 32, cy = 32 + dy;
+        // 身体
+        ctx.fillStyle = '#FFD040';
+        circle(ctx, cx, cy, 14);
+        ctx.fillStyle = '#FFD040';
+        ctx.fill();
+        ctx.strokeStyle = '#C89000'; ctx.lineWidth = 1; ctx.stroke();
+        // 眼睛（弯弯）
+        ctx.strokeStyle = '#5A3800'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+        arc(ctx, cx - 5, cy - 3, 3, Math.PI + 0.5, -0.5, false);
+        arc(ctx, cx + 5, cy - 3, 3, Math.PI + 0.5, -0.5, false);
+        // 笑口
+        arc(ctx, cx, cy + 3, 5, 0.2, Math.PI - 0.2, false);
+      },
+
+      sleepy(ctx, f) {
+        // 缓慢起伏，周期 16 帧
+        const breath = [0,0,1,1,2,2,1,1,0,0,-1,-1,-2,-2,-1,-1];
+        const dy = breath[Math.floor(f / 2) % 16];
+        const cx = 32, cy = 32 + dy;
+        // 身体
+        ctx.fillStyle = '#8FA8C0';
+        circle(ctx, cx, cy, 14);
+        ctx.fill();
+        ctx.strokeStyle = '#5078A0'; ctx.lineWidth = 1; ctx.stroke();
+        // 半闭眼：先画白眼
+        ctx.fillStyle = '#FFFFFF';
+        halfCircle(ctx, cx - 5, cy - 3, 3);
+        halfCircle(ctx, cx + 5, cy - 3, 3);
+        // 半圆瞳孔
+        ctx.fillStyle = '#2A3A5A';
+        halfCircle(ctx, cx - 5, cy - 2, 2);
+        halfCircle(ctx, cx + 5, cy - 2, 2);
+        // 眼睑线
+        ctx.strokeStyle = '#5078A0'; ctx.lineWidth = 1; ctx.lineCap = 'round';
+        line(ctx, cx - 8, cy - 3, cx - 2, cy - 3);
+        line(ctx, cx + 2, cy - 3, cx + 8, cy - 3);
+        // zzz
+        const za = f % 4 < 2 ? 0.9 : 0.25;
+        ctx.fillStyle = `rgba(80,120,160,${za})`;
+        ctx.font = '7px monospace';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText('z', cx + 12, cy - 6);
+        ctx.fillText('z', cx + 15, cy - 12);
+      },
+
+      working(ctx, f) {
+        // 左右摇摆
+        const dx = [-2,-1,0,1,2,1,0,-1][f % 8];
+        const cx = 32 + dx, cy = 32;
+        // 身体
+        ctx.fillStyle = '#FF8C42';
+        circle(ctx, cx, cy, 14);
+        ctx.fill();
+        ctx.strokeStyle = '#C05000'; ctx.lineWidth = 1; ctx.stroke();
+        // 眼镜圆圈
+        ctx.strokeStyle = '#3A1800'; ctx.lineWidth = 1;
+        circle(ctx, cx - 5, cy - 2, 4); ctx.stroke();
+        circle(ctx, cx + 5, cy - 2, 4); ctx.stroke();
+        // 镜框桥
+        line(ctx, cx - 1, cy - 2, cx + 1, cy - 2);
+        // 瞳孔
+        ctx.fillStyle = '#3A1800';
+        circle(ctx, cx - 5, cy - 2, 1.8); ctx.fill();
+        circle(ctx, cx + 5, cy - 2, 1.8); ctx.fill();
+        // 专注小嘴
+        ctx.strokeStyle = '#3A1800'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+        line(ctx, cx - 3, cy + 6, cx + 3, cy + 6);
+      },
+
+      missing(ctx, f) {
+        const cx = 32, cy = 36;
+        // 身体
+        ctx.fillStyle = '#FFB3BA';
+        circle(ctx, cx, cy, 14);
+        ctx.fill();
+        ctx.strokeStyle = '#D06080'; ctx.lineWidth = 1; ctx.stroke();
+        // 大眼睛
+        ctx.fillStyle = '#FFFFFF';
+        circle(ctx, cx - 5, cy - 2, 4); ctx.fill();
+        circle(ctx, cx + 5, cy - 2, 4); ctx.fill();
+        ctx.fillStyle = '#3A0020';
+        circle(ctx, cx - 5, cy - 2, 2.5); ctx.fill();
+        circle(ctx, cx + 5, cy - 2, 2.5); ctx.fill();
+        // 眼睛高光
+        ctx.fillStyle = '#FFFFFF';
+        circle(ctx, cx - 4, cy - 3, 1); ctx.fill();
+        circle(ctx, cx + 6, cy - 3, 1); ctx.fill();
+        // 波浪嘴
+        ctx.strokeStyle = '#D06080'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - 4, cy + 6);
+        ctx.quadraticCurveTo(cx, cy + 4, cx + 4, cy + 6);
+        ctx.stroke();
+        // 爱心闪烁
+        const hAlpha = f % 4 < 2 ? 1 : 0.15;
+        const hSize  = f % 4 < 2 ? 5 : 4;
+        ctx.save();
+        ctx.globalAlpha = hAlpha;
+        ctx.fillStyle = '#FF3355';
+        heart(ctx, 32, 14, hSize);
+        ctx.restore();
+      },
+
+      sad(ctx, f) {
+        const cx = 32, cy = 32;
+        // 身体
+        ctx.fillStyle = '#6BA3D6';
+        circle(ctx, cx, cy, 14);
+        ctx.fill();
+        ctx.strokeStyle = '#3060A0'; ctx.lineWidth = 1; ctx.stroke();
+        // 愁眉
+        ctx.strokeStyle = '#1A3060'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+        line(ctx, cx - 8, cy - 7, cx - 4, cy - 5);
+        line(ctx, cx + 8, cy - 7, cx + 4, cy - 5);
+        // 眼睛
+        ctx.fillStyle = '#1A3060';
+        circle(ctx, cx - 4, cy - 2, 2.5); ctx.fill();
+        circle(ctx, cx + 4, cy - 2, 2.5); ctx.fill();
+        // 向下弯嘴（皱眉）
+        ctx.strokeStyle = '#1A3060'; ctx.lineWidth = 1.5;
+        arc(ctx, cx, cy + 9, 5, Math.PI + 0.3, -0.3, true);
+        // 雨滴
+        const drops = [
+          { x: cx - 9, phase: 0 },
+          { x: cx + 1, phase: 4 },
+          { x: cx + 9, phase: 7 },
+        ];
+        ctx.fillStyle = 'rgba(40,100,200,0.65)';
+        for (const d of drops) {
+          const yp = (f + d.phase) % 10;
+          const dy2 = cy + 15 + yp * 3;
+          if (dy2 < 62) {
+            ctx.beginPath();
+            ctx.ellipse(d.x, dy2, 1.5, 2.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      },
+
+      eating(ctx, f) {
+        // 低头进食动作
+        const nod = [0, 1, 3, 5, 3, 1, 0, -1][f % 8];
+        const mouthOpen = nod >= 3;
+        const cx = 32, cy = 30 + Math.round(nod * 0.4);
+        // 身体
+        ctx.fillStyle = '#6CC688';
+        circle(ctx, cx, cy, 14);
+        ctx.fill();
+        ctx.strokeStyle = '#2A8040'; ctx.lineWidth = 1; ctx.stroke();
+        // 眼睛
+        ctx.strokeStyle = '#1A4020'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+        if (mouthOpen) {
+          // 闭眼（享受状）
+          line(ctx, cx - 7, cy - 3, cx - 3, cy - 3);
+          line(ctx, cx + 3, cy - 3, cx + 7, cy - 3);
+        } else {
+          ctx.fillStyle = '#1A4020';
+          circle(ctx, cx - 5, cy - 3, 2.5); ctx.fill();
+          circle(ctx, cx + 5, cy - 3, 2.5); ctx.fill();
+        }
+        // 嘴巴
+        if (mouthOpen) {
+          ctx.fillStyle = '#FF6680';
+          ctx.beginPath();
+          ctx.arc(cx, cy + 5, 5, 0, Math.PI);
+          ctx.fill();
+          ctx.strokeStyle = '#1A4020'; ctx.lineWidth = 1; ctx.stroke();
+          // 食物粒子
+          ctx.fillStyle = '#FFB830';
+          const p1y = cy + 13 + (f % 5) * 2;
+          const p2y = cy + 15 + ((f + 2) % 5) * 2;
+          if (p1y < 62) { circle(ctx, cx - 3, p1y, 1.5); ctx.fill(); }
+          if (p2y < 62) { circle(ctx, cx + 4, p2y, 1.5); ctx.fill(); }
+        } else {
+          ctx.strokeStyle = '#1A4020'; ctx.lineWidth = 1.5;
+          arc(ctx, cx, cy + 4, 4, 0.2, Math.PI - 0.2, false);
+        }
+      },
+    };
+
+    // ── canvas 辅助函数 ──────────────────────────────────────────
+    function circle(ctx, x, y, r) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+    }
+    function halfCircle(ctx, x, y, r) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, Math.PI, 0);
+      ctx.fill();
+    }
+    function arc(ctx, x, y, r, start, end, anticlockwise = false) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, start, end, anticlockwise);
+      ctx.stroke();
+    }
+    function line(ctx, x1, y1, x2, y2) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+    function heart(ctx, hx, hy, s) {
+      ctx.beginPath();
+      ctx.moveTo(hx, hy + s * 0.35);
+      ctx.bezierCurveTo(hx, hy - s * 0.2, hx - s, hy - s * 0.2, hx - s, hy + s * 0.35);
+      ctx.bezierCurveTo(hx - s, hy + s * 0.9, hx, hy + s * 1.6, hx, hy + s * 1.6);
+      ctx.bezierCurveTo(hx, hy + s * 1.6, hx + s, hy + s * 0.9, hx + s, hy + s * 0.35);
+      ctx.bezierCurveTo(hx + s, hy - s * 0.2, hx, hy - s * 0.2, hx, hy + s * 0.35);
+      ctx.fill();
+    }
+
+    // ── 托盘图标更新 ─────────────────────────────────────────────
+    async function updateTrayIcon(emotion) {
+      const SIZE = 22;
+      if (typeof OffscreenCanvas === 'undefined') return;
+      const canvas = new OffscreenCanvas(SIZE, SIZE);
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, SIZE, SIZE);
+      ctx.font = '16px serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(EMOTION_EMOJI[emotion] || '🐾', SIZE / 2, SIZE / 2 + 1);
+      const { data } = ctx.getImageData(0, 0, SIZE, SIZE);
+      try {
+        await invoke('set_tray_icon', {
+          iconData: Array.from(data),
+          width: SIZE,
+          height: SIZE,
+        });
+      } catch (e) {
+        console.error('[tray]', e);
+      }
+    }
+
+    // ── 系统通知 ─────────────────────────────────────────────────
+    async function notify(title, body) {
+      try {
+        await invoke('plugin:notification|notify', { title, body });
+      } catch (_) {
+        // 降级到 Web Notification API
+        if ('Notification' in window) {
+          const show = () => new Notification(title, { body });
+          if (Notification.permission === 'granted') {
+            show();
+          } else if (Notification.permission !== 'denied') {
+            Notification.requestPermission().then(p => { if (p === 'granted') show(); });
+          }
+        }
+      }
+    }
+
+    // ── 时间格式化 ──────────────────────────────────────────────
+    function relativeTime(isoStr) {
+      if (!isoStr) return '';
+      const diff = Math.floor((Date.now() - new Date(isoStr).getTime()) / 1000);
+      if (diff < 60)           return '刚刚';
+      if (diff < 3600)         return `${Math.floor(diff / 60)} 分钟前`;
+      if (diff < 86400)        return `${Math.floor(diff / 3600)} 小时前`;
+      return `${Math.floor(diff / 86400)} 天前`;
+    }
+
+    // ── 更新对方情绪 UI ──────────────────────────────────────────
+    function renderPartnerEmotion(emotion, note, updatedAt) {
+      const labelEl = document.getElementById('emotion-label');
+      const noteEl  = document.getElementById('emotion-note');
+      const timeEl  = document.getElementById('emotion-time');
+
+      if (!emotion) {
+        labelEl.textContent = '还没有状态';
+        noteEl.textContent  = '';
+        timeEl.textContent  = '';
+        startAnim('happy');
+        return;
+      }
+
+      labelEl.textContent = EMOTION_LABELS[emotion] || emotion;
+      noteEl.textContent  = note || '';
+      timeEl.textContent  = relativeTime(updatedAt);
+      partnerUpdatedAt    = updatedAt;
+      startAnim(emotion);
+      updateTrayIcon(emotion).catch(() => {});
+    }
+
+    // ── 拉取对方最新情绪 ─────────────────────────────────────────
+    async function fetchPartnerEmotion() {
+      if (!currentPairId || !currentUserId) return;
+      try {
+        const res = await fetch(
+          `${BASE}/api/emotion/latest/${currentPairId}?userId=${currentUserId}`
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        renderPartnerEmotion(data.emotion, data.note, data.updatedAt);
+      } catch (_) {}
+    }
+
+    // ── WS 事件监听 ──────────────────────────────────────────────
+    listen?.('ws-message', (event) => {
+      try {
+        const msg = JSON.parse(event.payload);
+        if (msg.type === 'EMOTION_UPDATE') {
+          renderPartnerEmotion(msg.emotion, msg.note, msg.timestamp);
+          notify('PetLink', `对方更新了心情：${EMOTION_LABELS[msg.emotion] || msg.emotion}`);
+        } else if (msg.type === 'POKE') {
+          shakePoke();
+          notify('PetLink', '对方戳了你一下 👆');
+        } else if (msg.type === 'PAIR_CONNECTED') {
+          fetchPartnerEmotion();
+        }
+      } catch (_) {}
+    });
+
+    // ── 窗口抖动 ────────────────────────────────────────────────
+    function shakePoke() {
+      const card = document.getElementById('card');
+      card.classList.remove('shaking');
+      void card.offsetWidth; // reflow to restart animation
+      card.classList.add('shaking');
+      setTimeout(() => card.classList.remove('shaking'), 500);
+    }
+
+    // ── 视图切换 ─────────────────────────────────────────────────
+    function showView(name) {
+      document.getElementById('loading-view').style.display = 'none';
+      document.getElementById('pairing-view').style.display = 'none';
+      document.getElementById('paired-view').style.display  = 'none';
+
+      if (name === 'loading') {
+        document.getElementById('loading-view').style.display = 'flex';
+      } else if (name === 'pairing') {
+        document.getElementById('pairing-view').style.display = 'flex';
+      } else if (name === 'paired') {
+        document.getElementById('paired-view').style.display  = 'flex';
+        startAnim('happy');
+        fetchPartnerEmotion();
+        startEmotionRefresh();
+      }
+    }
+
+    // ── Toast ────────────────────────────────────────────────────
+    function showToast(msg, duration = 1800) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), duration);
+    }
+
+    // ── 情绪刷新定时器 ──────────────────────────────────────────
+    function startEmotionRefresh() {
+      if (emotionRefreshTimer) clearInterval(emotionRefreshTimer);
+      emotionRefreshTimer = setInterval(() => {
+        // 只刷新相对时间文字
+        if (partnerUpdatedAt) {
+          document.getElementById('emotion-time').textContent = relativeTime(partnerUpdatedAt);
+        }
+        // 每 30 秒也拉一次数据
+        if (Date.now() % 30000 < 5000) fetchPartnerEmotion();
+      }, 5000);
+    }
+
+    // ── 我的情绪按钮 ─────────────────────────────────────────────
+    document.querySelectorAll('.emo-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        pendingEmotion = btn.dataset.emotion;
+        const overlay = document.getElementById('note-overlay');
+        const header  = document.getElementById('note-header');
+        const input   = document.getElementById('note-input');
+        header.textContent = `${EMOTION_LABELS[pendingEmotion]}心情备注（可跳过）`;
+        input.value = '';
+        document.getElementById('note-count').textContent = '0';
+        overlay.classList.add('show');
+        input.focus();
+      });
+    });
+
+    // 字数统计
+    document.getElementById('note-input').addEventListener('input', (e) => {
+      document.getElementById('note-count').textContent = e.target.value.length;
+    });
+
+    // 跳过（空备注直接发送）
+    document.getElementById('note-skip').addEventListener('click', () => {
+      submitEmotion(pendingEmotion, '');
+    });
+
+    // 发送
+    document.getElementById('note-send').addEventListener('click', () => {
+      const note = document.getElementById('note-input').value.trim();
+      submitEmotion(pendingEmotion, note);
+    });
+
+    // 点击浮层外关闭
+    document.getElementById('note-overlay').addEventListener('click', (e) => {
+      if (e.target === document.getElementById('note-overlay')) closeNoteOverlay();
+    });
+
+    function closeNoteOverlay() {
+      document.getElementById('note-overlay').classList.remove('show');
+      pendingEmotion = null;
+    }
+
+    async function submitEmotion(emotion, note) {
+      closeNoteOverlay();
+      const sendBtn = document.getElementById('note-send');
+      sendBtn.disabled = true;
+
+      try {
+        const res = await fetch(`${BASE}/api/emotion`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: currentUserId,
+            pairId: currentPairId,
+            emotion,
+            note: note || null,
+          }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          myCurrentEmotion = emotion;
+          updateEmotionBtnHighlight();
+          showToast('已发送 ✓');
+        } else {
+          showToast('发送失败，请重试', 2000);
+        }
+      } catch (e) {
+        showToast('网络错误，请重试', 2000);
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
+
+    function updateEmotionBtnHighlight() {
+      document.querySelectorAll('.emo-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.emotion === myCurrentEmotion);
+      });
+    }
+
+    // ── 戳一戳 ───────────────────────────────────────────────────
+    window.poke = async function () {
+      const btn = document.getElementById('poke-btn');
+      btn.disabled = true;
+      try {
+        const res = await fetch(`${BASE}/api/poke`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: currentUserId,
+            pairId: currentPairId,
+          }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast('戳过去了 👆');
+        } else {
+          showToast('对方不在线', 2000);
+        }
+      } catch (_) {
+        showToast('网络错误', 2000);
+      } finally {
+        setTimeout(() => { btn.disabled = false; }, 3000);
+      }
+    };
+
+    // ── 复制配对码 ───────────────────────────────────────────────
+    window.copyCode = function () {
+      if (!currentCode) return;
+      navigator.clipboard.writeText(currentCode)
+        .then(() => showToast('已复制 ✓'))
+        .catch(() => showToast('请手动复制配对码'));
+    };
+
+    // ── 轮询配对状态 ─────────────────────────────────────────────
+    function startPolling(pairId) {
+      stopPolling();
+      pollTimer = setInterval(async () => {
+        try {
+          const res = await fetch(`${BASE}/api/pair/${pairId}/status`);
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.status === 'paired') {
+            stopPolling();
+            await invoke('set_pair_id', { pairId });
+            invoke('connect_ws', { userId: currentUserId, pairId });
+            showView('paired');
+          }
+        } catch (_) {}
+      }, 3000);
+    }
+
+    function stopPolling() {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    }
+
+    // ── 解除配对 ─────────────────────────────────────────────────
+    window.unpair = async function () {
+      stopPolling();
+      if (emotionRefreshTimer) { clearInterval(emotionRefreshTimer); emotionRefreshTimer = null; }
+      if (animRaf) { cancelAnimationFrame(animRaf); animRaf = null; }
+      invoke('disconnect_ws');
+      await invoke('clear_pair_id');
+      currentPairId = null;
+      currentCode   = null;
+      myCurrentEmotion = null;
+      await initPairing();
+    };
+
+    // ── 创建配对 ─────────────────────────────────────────────────
+    async function initPairing() {
+      showView('loading');
+      try {
+        const userId = await invoke('get_user_id');
+        currentUserId = userId;
+        const res = await fetch(`${BASE}/api/pair/create`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        currentPairId = data.pairId;
+        currentCode   = data.code ?? data.pairCode ?? data.pairId;
+
+        document.getElementById('pair-code').textContent = currentCode;
+        showView('pairing');
+        startPolling(currentPairId);
+      } catch (err) {
+        console.error('[pairing]', err);
+        showToast('连接服务器失败，3秒后重试…', 2800);
+        setTimeout(initPairing, 3000);
+      }
+    }
+
+    // ── 启动 ─────────────────────────────────────────────────────
+    async function boot() {
+      showView('loading');
+      try {
+        const savedPairId = await invoke('get_pair_id');
+        if (savedPairId) {
+          currentPairId = savedPairId;
+          currentUserId = await invoke('get_user_id');
+          invoke('connect_ws', { userId: currentUserId, pairId: savedPairId });
+          showView('paired');
+        } else {
+          await initPairing();
+        }
+      } catch (err) {
+        console.error('[boot]', err);
+        await initPairing();
+      }
+    }
+
+    // ── 关闭窗口 ─────────────────────────────────────────────────
+    document.getElementById('close-btn').addEventListener('click', async () => {
+      const { getCurrentWindow } = window.__TAURI__.window;
+      await getCurrentWindow().hide();
+    });
+
+    // ── 设置面板 ─────────────────────────────────────────────────
+    function openSettings() {
+      document.getElementById('settings-server-url').value = BASE;
+      // 未配对时隐藏解除配对按钮
+      document.getElementById('settings-unpair').style.display =
+        currentPairId ? 'block' : 'none';
+      document.getElementById('settings-panel').classList.add('show');
+    }
+
+    function closeSettings() {
+      document.getElementById('settings-panel').classList.remove('show');
+    }
+
+    document.getElementById('settings-btn').addEventListener('click', openSettings);
+    document.getElementById('settings-done').addEventListener('click', closeSettings);
+
+    document.getElementById('settings-save').addEventListener('click', () => {
+      const url = document.getElementById('settings-server-url').value.trim().replace(/\/$/, '');
+      if (!url) return;
+      BASE = url;
+      localStorage.setItem('petlink_base_url', url);
+      closeSettings();
+      showToast('已保存 ✓');
+    });
+
+    document.getElementById('settings-unpair').addEventListener('click', () => {
+      closeSettings();
+      unpair();
+    });
+
+    boot();
+  </script>
 </body>
 </html>
